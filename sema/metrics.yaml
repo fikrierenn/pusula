@@ -1,7 +1,7 @@
 # BKM Semantik Katman — METRİKLER / TÜRETİLMİŞ İŞ MANTIĞI
 # İş kategorileri, formüller, hesap modelleri. Köprü+kod referanslı.
 version: 1
-updated: 2026-10-03
+updated: 2026-12-28
 
 metrics:
   odak_maliyet:
@@ -3583,3 +3583,93 @@ metrics:
     evidence: "2026-10-23 — toplu sorgu koşumu (pyodbc, 110 fatura ~10 sn) + tek fatura izleri IEF2026000002413 / IEF2026000000176 / IEF2025000000680; arşiv sorgular/2026-10-23-bursa-kultur-iade-zinciri*.sql"
     confidence: 0.85
     last_verified: "2026-10-23"
+
+  # ── Merkezi erişim pilotu: yalnız izinli tablolarla hesaplanabilen tanımlar ──
+  magaza_net_satis_adet:
+    title: "Mağaza net kasa satışı adedi (iade düşülmüş, faturalı satışların çoğu hariç)"
+    type: simple
+    unit: count
+    basis: none
+    additivity: full
+    formula: "SUM(dbo.posOzetUrun.satAdet - dbo.posOzetUrun.iadeAdet)"
+    filter: "dbo.posOzetUrun.posMekan IN (1, 4477, 4478) AND dbo.posOzetUrun.posStkID <> 583160"
+    note: "Kasa özeti faturalı satışların çoğunu içermez (mağazaya göre tutarın yaklaşık yüzde 1-4'ü). 583160 atık kâğıt alımıdır, kasada iade gibi yazılır; mağaza iadesi değildir."
+    measurement: "01-27.12.2026: FSM 155.206 · Özlüce 227.227 · İst. Yolu 161.516 adet."
+    evidence: "2026-12-28 — canlı salt-okunur ölçüm; sorgular/2026-12-28-pilot-hazir-sorgular.sql"
+    last_verified: "2026-12-28"
+
+  magaza_net_satis_tutari:
+    title: "Mağaza net kasa satışı tutarı (KDV dahil, iade düşülmüş, faturalı satışların çoğu hariç)"
+    type: simple
+    unit: TL
+    basis: vat_incl
+    additivity: full
+    formula: "SUM(dbo.posOzetUrun.satTutar - dbo.posOzetUrun.iadeTutar); satIndirim tutardan zaten düşülmüştür, yeniden çıkarılmaz"
+    filter: "dbo.posOzetUrun.posMekan IN (1, 4477, 4478) AND dbo.posOzetUrun.posStkID <> 583160"
+    note: "Kasa özeti faturalı satışların çoğunu içermez (mağazaya göre tutarın yaklaşık yüzde 1-4'ü). 583160 atık kâğıt alımıdır, kasada iade gibi yazılır; mağaza iadesi değildir."
+    measurement: "01-27.12.2026: FSM 21,21M · Özlüce 34,20M · İst. Yolu 23,68M TL. net_ciro (KDV hariç, irsHrk) ile aynı sayı değildir."
+    evidence: "2026-12-28 — canlı salt-okunur ölçüm; sorgular/2026-12-28-pilot-hazir-sorgular.sql"
+    last_verified: "2026-12-28"
+
+  magaza_iade_orani:
+    title: "Mağaza iade oranı (adet)"
+    type: ratio
+    unit: ratio
+    basis: none
+    additivity: none
+    formula: "SUM(dbo.posOzetUrun.iadeAdet) / NULLIF(SUM(dbo.posOzetUrun.satAdet), 0)"
+    filter: "dbo.posOzetUrun.posMekan IN (1, 4477, 4478) AND dbo.posOzetUrun.posStkID <> 583160"
+    note: "583160 atık kâğıt alımıdır, kasada iade gibi yazılır; mağaza iadesi değildir. Süzgeç kaldırılırsa oran yaklaşık üç katına çıkar."
+    measurement: "01-27.12.2026: FSM %1,06 · Özlüce %1,10 · İst. Yolu %0,96. İade, satıldığı güne değil iade gününe yazılır; kısa dönemde oran oynar."
+    evidence: "2026-12-28 — canlı salt-okunur ölçüm; sorgular/2026-12-28-pilot-hazir-sorgular.sql"
+    last_verified: "2026-12-28"
+
+  magaza_eldeki_stok:
+    title: "Mağazada eldeki stok adedi (eksi stoklar toplama katılmaz)"
+    type: simple
+    unit: count
+    basis: none
+    additivity: semi
+    formula: "SUM(CASE WHEN dbo.stokSon_vw.stok > 0 THEN dbo.stokSon_vw.stok ELSE 0 END); anlık değerdir, günler arasında toplanmaz"
+    filter: "dbo.stokSon_vw.ehMekan IN (1, 4477, 4478) AND dbo.stokSon_vw.ehstkID NOT IN (68539, 79405)"
+    note: "68539 yemek malzemesi, 79405 kargo gideri: mağaza malı değildir."
+    measurement: "28.12.2026: FSM 896.868 · Özlüce 1.236.888 · İst. Yolu 1.043.475 adet; eksi stoklu ürün 38 / 68 / 240."
+    evidence: "2026-12-28 — canlı salt-okunur ölçüm; sorgular/2026-12-28-pilot-hazir-sorgular.sql"
+    last_verified: "2026-12-28"
+
+  stok_yeterlilik_gun:
+    title: "Mağaza stok yeterliliği (gün, son 30 günün hızıyla)"
+    type: ratio
+    unit: days
+    basis: none
+    additivity: none
+    formula: "dbo.stokSon_vw.stok * 30.0 / NULLIF(son 30 günün SUM(dbo.posOzetUrun.satAdet - dbo.posOzetUrun.iadeAdet), 0); mevsimlik üründe yanıltır"
+    filter: "dbo.stokSon_vw.ehMekan = dbo.posOzetUrun.posMekan AND dbo.stokSon_vw.ehstkID = dbo.posOzetUrun.posStkID"
+    measurement: "Hazır sorgu: pilot-hizli-satan-az-stok."
+    evidence: "2026-12-28 — canlı salt-okunur ölçüm; sorgular/2026-12-28-pilot-hazir-sorgular.sql"
+    last_verified: "2026-12-28"
+
+  tedarikci_siparis_sayisi:
+    title: "Tedarikçilere verilen siparişlerin sayısı (ürün adedi değildir)"
+    type: simple
+    unit: count
+    basis: none
+    additivity: full
+    formula: "COUNT(DISTINCT dbo.sip.eID)"
+    filter: "dbo.sip.eTip IN (0, 3)"
+    note: "Süzgecin gerekçesi: acik_siparis_etip_suzgeci. Pilotta eTarih kapalı olduğu için eTarihS kullanılır; son 6 ayda 1.283 siparişin 11'inde gün, 3'ünde ay farklı."
+    measurement: "2026-12-28: aralık ayında 130 alış, 63 yerel alım siparişi."
+    evidence: "2026-12-28 — canlı salt-okunur ölçüm; sorgular/2026-12-28-pilot-hazir-sorgular.sql"
+    last_verified: "2026-12-28"
+
+  sayim_kesinlesme_orani:
+    title: "Stok sayımı emirlerinin kesinleşen payı (iptal edilenler toplama dahil)"
+    type: ratio
+    unit: ratio
+    basis: none
+    additivity: none
+    formula: "SUM(CASE WHEN bkm.SayimEmirBaslik.Kesinlesti = 1 AND bkm.SayimEmirBaslik.Iptal = 0 THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)"
+    filter: "bkm.SayimEmirBaslik.MekanId IN (1, 4477, 4478)"
+    measurement: "01.01-27.12.2026: FSM 2.993/7.886 (%38) · Özlüce 1.772/7.552 (%23) · İst. Yolu 1.809/7.157 (%25). Kalan emirlerin tamamı iptaldir; iptaller çıkarılırsa oran hep %100 olur ve bir şey ölçmez."
+    evidence: "2026-12-28 — canlı salt-okunur ölçüm; sorgular/2026-12-28-pilot-hazir-sorgular.sql"
+    last_verified: "2026-12-28"
