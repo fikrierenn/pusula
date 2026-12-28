@@ -734,7 +734,7 @@ metrics:
     applied_in: "plan-33 (B-133 sema / B-134 BulunurlukQueries / B-135 sayfa / B-136 satınalma entegrasyon). Keşif: sorgular/2026-08-14-bulunurluk-sizing.sql."
     kapsam_gun_mevsimsellik: "⚠️ 'Kapsam (gün) = stok ÷ son-3-ay günlük hız' MEVSİMSEL ÜRÜNDE YANILTIR. Okul kırtasiyesi/hazırlık kitabı Mayıs-Temmuz'da yavaş → sezon dışı ölçümde kapsam 1.000-8.500 GÜN çıkar (Pritt Kuruboya 8.550 g), aynı ürün Eylül'de kuru kalır. KURAL: mevsimsel kalemde kapsam yerine SEZON-BAZLI hazırlık oranı = (şube+depo stok) ÷ (GEÇEN YIL aynı sezon satış adedi). >2.000 gün kapsam mevsimsellikle açıklanamaz, gerçek aşırı stoktur."
     jit_ayrimi_YoY: "⚠️ **DÜŞÜK STOK TEK BAŞINA ANOMALİ DEĞİL** — kitapta normal işletme modu JIT olabilir. Zorunlu kontrol: GEÇEN YIL AYNI TARİHTEKİ stok (irsHrk kümülatif kesim, ehTrhS < aynı-gün-geçen-yıl). Ölçüm 2026-08-25: hazırlık-oranı <%25 olan 108 sezon-SKU'sunun 52'si geçen yıl da aynı durumdaydı (JIT, alarm değil) → GERÇEK GERİLEME 56 SKU. YoY kontrolü yapılmazsa alarmın yarısı yalancı."
-    mal_yolda_kontrolu: "'Stok yok' bulgusu ancak açık sipariş kontrolüyle birlikte aksiyona döner: dbo.sip + sipAyr, s.eTarih (GİRİŞ tarihi — eTarihS DEĞİL, bkz entities dbo.sip tuzağı), eDurum<>2. Yalnız VAR/YOK okunur; karşılanma oranı ölçülemiyor (ehSevkAdet NULL). Ölçüm 2026-08-25: kritik 108 SKU'nun 79'unda son 60 günde sipariş satırı YOK → eksiklik 'mal yolda' ile açıklanmıyor."
+    mal_yolda_kontrolu: "'Stok yok' bulgusu ancak açık sipariş kontrolüyle birlikte aksiyona döner: dbo.sip + sipAyr, s.eTarih (GİRİŞ tarihi — eTarihS DEĞİL, bkz entities dbo.sip tuzağı), eDurum<>2. Yalnız VAR/YOK okunur; karşılanma ehSevkAdet ile ölçülemez (NULL); kalan adet ehAdetN'dedir (28.12.2026, entities `dbo.sip`). Ölçüm 2026-08-25: kritik 108 SKU'nun 79'unda son 60 günde sipariş satırı YOK → eksiklik 'mal yolda' ile açıklanmıyor."
     depoda_var_rafta_yok: "Kuru şube + aynı SKU'da depo stoğu ≥10 → SATINALMA DEĞİL SEVK/DAĞITIM hatası (sıfır maliyetli kazanım). Ölçüm 2026-08-25 top50-ciro içinde 2 vaka (LGS Matematik A Fenomen: İst.Yolu 1 ad stok / 439 ad yıllık satış / depoda 495 ad)."
     confidence: 0.9
     evidence: "2026-08-14 — sizing 3 varyant çalıştırıldı (ham/carry-in); tablo semantiği kod+veri doğrulandı (591060 birebir); 591060 vaka elle izlendi (şube×sezon stok+satış)."
@@ -2821,7 +2821,8 @@ metrics:
       %7 müşteri siparişi).
     iki_sinir: >-
       (a) `sipAyr.ehSevkAdet` alış satırlarının %100'ünde NULL (37.537/37.537) → karşılanma
-      oranı ÖLÇÜLEMEZ; adet SİPARİŞ EDİLEN'dir, "yolda kalan" DEĞİL.
+      bu kolonla ölçülemez; adet SİPARİŞ EDİLEN'dir, "yolda kalan" DEĞİL. Kalan adet `ehAdetN`'dedir
+      (28.12.2026, entities `dbo.sip` adet_kolonu).
       (b) `eDurum = 2` (kapalı) 24.02.2025'ten beri HİÇ kullanılmamış (5.334 belgenin tamamı
       o tarihten eski) → "açık" iddiası eDurum'a güvenemez; tarih penceresi kısmi çözüm.
     tarih_tuzagi: "`s.eTarih` kullanılır — `eTarihS` DEĞİL. Pencere GETDATE() değil kesim tarihi."
@@ -3301,9 +3302,9 @@ metrics:
       180 gün önceki siparişin malı çoktan gelmiş ve BUGÜNKÜ STOĞUN İÇİNDE olabilir. İki ayrı
       iddia: "fazlaya rağmen sipariş GİRİLMİŞ" (geçmiş karar, 180g) ≠ "HÂLÂ giriliyor"
       (süren davranış, 30g). Hangisini iddia ediyorsan o pencereyi kullan.
-      ⚠ KARŞILANMA ÖLÇÜLEMİYOR: `sipAyr.ehSevkAdet` tamamen NULL, `irsAyr.ehSipID` bağı
-      doğrulanamadı (entities `dbo.sip` karsilanma_uyarisi). "Sipariş girilmiş" ≠ "mal yolda".
-      ⚠ `eDurum` 0/1 ayrımının anlamı TEYİT BEKLİYOR; ikisi de açık sayıldı.
+      ⚠ Bu kuralda karşılanma hesaba KATILMADI: `sipAyr.ehSevkAdet` tamamen NULL. Kalan adet `ehAdetN` ile
+      ölçülebiliyor (28.12.2026, entities `dbo.sip` adet_kolonu). "Sipariş girilmiş" ≠ "mal yolda".
+      ⚠ Bu kural `eDurum` 0 ve 1'i açık saydı; 2026'da 1 = malı gelmiş çıktı (codes `sip.eDurum` olcum_2026_12_28).
 
   maliyet_kaydi_supheli:
     type: rule
@@ -3660,6 +3661,19 @@ metrics:
     note: "Süzgecin gerekçesi: acik_siparis_etip_suzgeci. Pilotta eTarih kapalı olduğu için eTarihS kullanılır; son 6 ayda 1.283 siparişin 11'inde gün, 3'ünde ay farklı."
     measurement: "2026-12-28: aralık ayında 130 alış, 63 yerel alım siparişi."
     evidence: "2026-12-28 — canlı salt-okunur ölçüm; sorgular/2026-12-28-pilot-hazir-sorgular.sql"
+    last_verified: "2026-12-28"
+
+  tedarikci_siparis_adedi:
+    title: "Tedarikçilere verilen siparişlerdeki ürün adedi (istenen adet, gelen mal değildir)"
+    type: simple
+    unit: count
+    basis: none
+    additivity: full
+    formula: "SUM(dbo.sipAyr.ehAdet)"
+    filter: "dbo.sipAyr.ehID = dbo.sip.eID AND dbo.sip.eTip IN (0, 3)"
+    note: "ehAdetN kullanılmaz: o, henüz gelmemiş kalan adettir. Sayı başlıktan, adet satırdan gelir; ikisi birlikte istenirse COUNT(DISTINCT eID) yazılır."
+    measurement: "01.09-28.12.2026 (eTarih, eTip 0, bütün eDurum, 7.330 satır): istenen 773.741, kalan 184.980."
+    evidence: "2026-12-28 — canlı salt-okunur ölçüm; sorgular/2026-12-28-siparis-adedi-kalan.sql"
     last_verified: "2026-12-28"
 
   sayim_kesinlesme_orani:

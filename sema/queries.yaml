@@ -503,6 +503,27 @@ queries:
     last_verified: 2026-12-28
     origin: "sorgular/2026-12-28-pilot-hazir-sorgular.sql"
 
+  - id: pilot-alis-siparisi-adet-aylik
+    question: "Son 6 takvim ayında tedarikçilere verilen siparişlerin aylık sayısı ve istenen ürün adedi (0 alış, 3 yerel alım; içinde olunan ay yarım; istenen adettir, gelen değil)"
+    metrics: [tedarikci_siparis_adedi]
+    mcp_safe: true
+    verified_sql: |
+      SELECT
+          YEAR(s.eTarihS) AS yil,
+          MONTH(s.eTarihS) AS ay,
+          s.eTip AS siparis_tipi,
+          COUNT(DISTINCT s.eID) AS siparis_sayisi,
+          COUNT(DISTINCT s.eFirma) AS tedarikci_sayisi,
+          SUM(a.ehAdet) AS istenen_adet
+      FROM dbo.sip AS s WITH (NOLOCK)
+          LEFT JOIN dbo.sipAyr AS a WITH (NOLOCK) ON s.eID = a.ehID
+      WHERE
+          s.eTip IN (0, 3)
+          AND s.eTarihS >= DATEADD(MONTH, -5, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+      GROUP BY YEAR(s.eTarihS), MONTH(s.eTarihS), s.eTip
+    last_verified: 2026-12-28
+    origin: "sorgular/2026-12-28-pilot-hazir-sorgular.sql"
+
   - id: pilot-sayimlar-durum-aylik
     question: "Bu yıl mağaza ve ay bazında stok sayımları: toplam, iptal edilen, kesinleşen (bugün hariç)"
     metrics: [sayim_kesinlesme_orani]

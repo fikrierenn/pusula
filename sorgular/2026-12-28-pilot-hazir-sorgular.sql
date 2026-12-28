@@ -156,6 +156,22 @@ WHERE
     AND s.eTarihS >= DATEADD(MONTH, -5, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
 GROUP BY YEAR(s.eTarihS), MONTH(s.eTarihS), s.eTip;
 
+-- pilot-alis-siparisi-adet-aylik: Son 6 takvim ayında tedarikçilere verilen siparişlerin aylık sayısı ve istenen ürün adedi
+--     (0 alış, 3 yerel alım; içinde olunan ay yarım; istenen adettir, gelen değil)
+SELECT
+    YEAR(s.eTarihS) AS yil,
+    MONTH(s.eTarihS) AS ay,
+    s.eTip AS siparis_tipi,
+    COUNT(DISTINCT s.eID) AS siparis_sayisi,
+    COUNT(DISTINCT s.eFirma) AS tedarikci_sayisi,
+    SUM(a.ehAdet) AS istenen_adet
+FROM dbo.sip AS s WITH (NOLOCK)
+    LEFT JOIN dbo.sipAyr AS a WITH (NOLOCK) ON s.eID = a.ehID
+WHERE
+    s.eTip IN (0, 3)
+    AND s.eTarihS >= DATEADD(MONTH, -5, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+GROUP BY YEAR(s.eTarihS), MONTH(s.eTarihS), s.eTip;
+
 -- pilot-sayimlar-durum-aylik: Bu yıl mağaza ve ay bazında stok sayımları: toplam, iptal edilen, kesinleşen (bugün hariç)
 SELECT
     MONTH(b.SayimTarihi) AS ay,

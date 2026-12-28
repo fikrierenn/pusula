@@ -832,7 +832,11 @@ codes:
       20 milyon hayalet adetle yanıltır. GMY direktifi de aynı yönde: 'yeni gelen sezon siparişlerini
       var olarak görme'."
     ayrica: "Bayrak 'sipariş edildi'dir, 'yolda' DEĞİL: `sipAyr.ehSevkAdet` alış siparişi satırlarının
-      %100'ünde NULL → karşılanma ölçülemiyor (B-180)."
+      %100'ünde NULL. 28.12.2026: karşılanma `sipAyr.ehAdetN` (kalan adet) ile ölçülebiliyor, bkz entities `dbo.sip` adet_kolonu."
+    olcum_2026_12_28: "2026 siparişlerinde (eTarih, eTip 0/3) eDurum 1 = malı gelmiş (1.742 siparişin 1.739'unda kalan yok),
+      eDurum 0 = malı eksik (1.037 siparişin 889'u bir kısmı gelmiş, 147'si hiç gelmemiş). Yukarıdaki 'açık/kısmi' okuması 2026 için
+      YANLIŞ. Eski yıllar karışık: 2023'te eDurum 1 satırlarının yarısından çoğunun irsaliyesi yok (13.522 / 26.408).
+      Kanıt: sorgular/2026-12-28-siparis-adedi-kalan.sql blok 3-4."
     kullanildigi_yer: "scripts/sezon_magaza_stok_excel.py (sp CTE) · dashboard GetAcikSiparisAsync
       (120 günlük pencere — bu ölçümden sonra dar pencere tartışmalı, B-180'e bağlı)."
     confidence: 1.0
